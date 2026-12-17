@@ -1,6 +1,7 @@
 """RetailIQ: plain Python functions, one function per business question."""
 from pathlib import Path
 import argparse
+import json
 import sqlite3
 import numpy as np
 import pandas as pd
@@ -9,11 +10,24 @@ import plotly.graph_objects as go
 from scipy.stats import mannwhitneyu
 
 ROOT = Path(__file__).resolve().parent
+DEFAULT_DATA = ROOT / 'data/online_retail_II.xlsx'
+UCI_SOURCE = 'UCI Online Retail II | historical data, 2009-2011'
 
 def load_data(path):
     path = Path(path)
     if path.suffix.lower() == '.xlsx':
-        df = pd.concat(pd.read_excel(path, sheet_name=None).values(), ignore_index=True)
+        # The two UCI worksheets overlap in December 2010. Keep one copy of
+        # matching rows across worksheets, preserving repeated lines within a sheet.
+        sheets = list(pd.read_excel(path, sheet_name=None).values())
+        source_rows = sum(len(sheet) for sheet in sheets)
+        tagged = []
+        for sheet in sheets:
+            sheet = sheet.copy()
+            sheet['_occurrence'] = sheet.groupby(list(sheet.columns), dropna=False, sort=False).cumcount()
+            tagged.append(sheet)
+        df = pd.concat(tagged, ignore_index=True).drop_duplicates().drop(columns='_occurrence').reset_index(drop=True)
+        df.attrs['source_rows'] = source_rows
+        df.attrs['cross_sheet_overlap_rows'] = source_rows - len(df)
     else:
         df = pd.read_csv(path)
     aliases = {'invoice':'invoice','invoiceno':'invoice','stockcode':'stock_code',
@@ -39,7 +53,10 @@ def clean_data(raw):
     df['country'] = df.country.fillna('Unknown')
     df['amount'] = df.quantity * df.price
     df['month'] = df.date.dt.to_period('M').astype(str)
-    audit = {'raw_rows':len(raw),'valid_rows':len(df),'excluded_rows':len(raw)-len(df),
+    source_rows = raw.attrs.get('source_rows', len(raw))
+    audit = {'raw_rows':source_rows,'valid_rows':len(df),'excluded_rows':source_rows-len(df),
+             'cross_sheet_overlap_rows':raw.attrs.get('cross_sheet_overlap_rows',0),
+             'merchandise_filter_exclusions':len(raw)-len(df),
              'identical_rows_flagged':duplicate_rows,'missing_customer_rows':int(df.customer.isna().sum())}
     if not (df.amount > 0).any(): raise ValueError('No valid merchandise sales.')
     return df, audit
@@ -125,6 +142,19 @@ def analyze(raw):
     return dict(df=df,audit=audit,metrics=metrics,rfm=rfm,segments=segments,monthly=monthly,markets=markets,
                 cohorts=retention(df),statistics=compare_markets(df),scores=scores,history=history,future=future)
 
+def load_preview(folder=ROOT/'preview'):
+    """Read published aggregate results without the original large workbook."""
+    folder = Path(folder)
+    r = json.loads((folder/'summary.json').read_text(encoding='utf-8'))
+    for name in ['monthly','markets','segments','scores']:
+        r[name] = pd.read_csv(folder/f'{name}.csv')
+    r['cohorts'] = pd.read_csv(folder/'cohorts.csv', index_col=0)
+    r['cohorts'].columns = r['cohorts'].columns.astype(int)
+    for name in ['history','future']:
+        r[name] = pd.read_csv(folder/f'{name}.csv', index_col=0, parse_dates=True)
+    return r
+
+
 def figures(r):
     figs=[px.line(r['monthly'],x='month',y='net_sales',markers=True,title='Monthly net merchandise sales (boundary months may be partial)'),
           px.bar(r['markets'],x='country',y='gross_sales',title='Top markets by gross sales'),
@@ -144,6 +174,7 @@ def run(path,out,source):
     r=analyze(load_data(path)); out=Path(out); out.mkdir(parents=True,exist_ok=True)
     for name in ['monthly','markets','segments','cohorts','scores','history','future']:
         r[name].to_csv(out/f'{name}.csv',index=name in ['cohorts','history','future'])
+    (out/'summary.json').write_text(json.dumps({'source':source,'audit':r['audit'],'metrics':r['metrics'],'statistics':r['statistics']}, indent=2, default=lambda x:x.item()),encoding='utf-8')
     with sqlite3.connect(out/'retail.db') as db:
         r['df'].to_sql('transactions',db,index=False,if_exists='replace')
         r['segments'].to_sql('segments',db,index=False,if_exists='replace')
@@ -154,13 +185,13 @@ def run(path,out,source):
         return f'£{v:,.2f}'
     metrics=''.join(f'<div class="k"><small>{html.escape(k)}</small><strong>{format_metric(k,v)}</strong></div>' for k,v in r['metrics'].items())
     charts=''.join(fig.to_html(full_html=False,include_plotlyjs=True if i==0 else False) for i,fig in enumerate(figures(r)))
-    text=f'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetailIQ | Analyst Edition</title><style>body{{font:16px Arial,sans-serif;background:#f1f5f9;color:#142238;margin:0}}main{{max-width:1120px;margin:auto;padding:28px}}.hero{{background:#16324f;color:white;padding:24px;border-radius:12px}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}}.k,section{{background:white;border-radius:10px;padding:18px;margin-bottom:12px}}strong{{display:block;font-size:25px;margin-top:8px}}small{{color:#526277}}pre{{white-space:pre-wrap}}table{{border-collapse:collapse}}td,th{{padding:8px;border-bottom:1px solid #ddd}}</style></head><body><main><div class="hero"><h1>RetailIQ | Analyst Edition</h1><p>Customer retention, sales and forecasting</p><b>{html.escape(source)}</b></div><div class="grid">{metrics}</div>{charts}<section><h2>Forecast comparison</h2>{r['scores'].to_html(index=False, float_format=lambda x:f'{x:,.2f}')}</section><section><h2>Statistical comparison</h2><pre>{html.escape(str(r['statistics']))}</pre><p>Association only; a small p-value is not evidence of causality or business importance.</p><h2>Data quality</h2><pre>{html.escape(str(r['audit']))}</pre><p>Gross sales exclude returns; net sales include signed returns. Customer metrics exclude missing IDs. Forecast is a simple baseline, not a guarantee.</p></section></main></body></html>'''
+    text=f'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetailIQ</title><style>body{{font:16px Arial,sans-serif;background:#f1f5f9;color:#142238;margin:0}}main{{max-width:1120px;margin:auto;padding:28px}}.hero{{background:#16324f;color:white;padding:24px;border-radius:12px}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}}.k,section{{background:white;border-radius:10px;padding:18px;margin-bottom:12px}}strong{{display:block;font-size:25px;margin-top:8px}}small{{color:#526277}}pre{{white-space:pre-wrap}}table{{border-collapse:collapse}}td,th{{padding:8px;border-bottom:1px solid #ddd}}</style></head><body><main><div class="hero"><h1>RetailIQ</h1><p>Customer retention, sales and forecasting</p><b>{html.escape(source)}</b></div><div class="grid">{metrics}</div>{charts}<section><h2>Forecast comparison</h2>{r['scores'].to_html(index=False, float_format=lambda x:f'{x:,.2f}')}</section><section><h2>Statistical comparison</h2><pre>{html.escape(str(r['statistics']))}</pre><p>Association only; a small p-value is not evidence of causality or business importance.</p><h2>Data quality</h2><pre>{html.escape(str(r['audit']))}</pre><p>Gross sales exclude returns; net sales include signed returns. Customer metrics exclude missing IDs. Forecast is a simple baseline, not a guarantee.</p></section></main></body></html>'''
     (out/'dashboard.html').write_text(text,encoding='utf-8')
-    report=[f'# RetailIQ results — {source}','', '## Business metrics']+[f'- {k}: {format_metric(k,v)}' for k,v in r['metrics'].items()]+['','## Data quality',str(r['audit']),'','## Market comparison',str(r['statistics']),'','## Forecast comparison',r['scores'].to_string(index=False),'','## Decisions to investigate','- Inspect high-value inactive customers before designing a retention pilot.','- Investigate market differences in order size and product mix; do not infer causality.','- Compare forecast error with operational tolerance before planning inventory.','- Synthetic data is not evidence of actual business performance.']
+    report=[f'# RetailIQ results — {source}','', '## Business metrics']+[f'- {k}: {format_metric(k,v)}' for k,v in r['metrics'].items()]+['','## Data quality',str(r['audit']),'','## Market comparison',str(r['statistics']),'','## Forecast comparison',r['scores'].to_string(index=False),'','## Decisions to investigate','- Inspect high-value inactive customers before designing a retention pilot.','- Investigate market differences in order size and product mix; do not infer causality.','- Compare forecast error with operational tolerance before planning inventory.','- Historical analysis does not establish current business performance or causal impact.']
     (out/'findings.md').write_text('\n'.join(report),encoding='utf-8')
     return r
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--data',type=Path,default=ROOT/'data/demo.csv'); p.add_argument('--out',type=Path,default=ROOT/'outputs/demo'); p.add_argument('--source-label',default=None); a=p.parse_args()
-    label='SYNTHETIC PRACTICE DATA' if a.data.resolve()==(ROOT/'data/demo.csv').resolve() else (a.source_label or 'USER-SUPPLIED DATA — verify provenance')
+    p=argparse.ArgumentParser(); p.add_argument('--data',type=Path,default=DEFAULT_DATA); p.add_argument('--out',type=Path,default=ROOT/'outputs/real'); p.add_argument('--source-label',default=None); a=p.parse_args()
+    label = a.source_label or (UCI_SOURCE if a.data.resolve() == DEFAULT_DATA.resolve() else 'USER-SUPPLIED DATA — verify provenance')
     r=run(a.data,a.out,label); print(r['audit']); print('Dashboard:',a.out/'dashboard.html')

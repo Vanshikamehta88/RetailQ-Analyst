@@ -1,73 +1,99 @@
-# RetailIQ | Analyst Edition
+# RetailIQ
 
-**Customer segmentation, retention and sales forecasting**
+### Retail Sales, Customer Retention & Forecasting Analytics
 
-A portfolio learning project for an aspiring data analyst. The goal is to turn retail transactions into business recommendations, not to build a production service. The supplied baseline is AI-assisted; independently validate and extend it, and describe your own contributions accurately when publishing or interviewing.
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![SQL](https://img.shields.io/badge/SQL-SQLite-003B57?logo=sqlite&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Start here (5 minutes)
+RetailIQ is an end-to-end retail analytics project that converts historical transaction data into business insights for sales performance monitoring, customer retention and revenue planning. It combines data validation, SQL-based analysis, RFM segmentation, cohort retention, statistical inference and interpretable sales forecasting.
 
-Open `preview/dashboard.html` in a browser. The charts work offline. The bundled practice data are **synthetic**, generated deterministically in the earlier RetailIQ starter, not sampled from any retailer. They include intentionally repeated lines and missing customer IDs.
+**[Interactive dashboard](preview/dashboard.html)** · **[Business findings](preview/findings.md)** · **[Validation results](preview/validation_checks.json)**
 
-## Run locally
+The standalone dashboard contains the published historical results and can be viewed offline in a browser after downloading the HTML file.
 
-Use Python 3.11 or 3.12. Open this folder in VS Code and use its terminal:
+## Analytical results
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+Based on UCI Online Retail II, December 2009–December 2011. All monetary values represent historical merchandise sales in GBP.
+
+| Metric | Result |
+| --- | ---: |
+| Source transaction lines | 1,067,371 |
+| Valid transaction lines | 1,032,918 |
+| Gross merchandise sales | £19,699,784.97 |
+| Returns | £719,656.34 |
+| Net merchandise sales | £18,980,128.63 |
+| Positive-sale invoices | 39,516 |
+| Identified purchasing customers | 5,852 |
+| Repeat customer rate (identified customers) | 72.4% |
+| Average gross order value | £498.53 |
+
+### Business insights
+
+- **Retention:** 285 high-value inactive customers account for £1.69M in historical gross spending, identifying a candidate segment for a controlled reactivation pilot.
+- **Market performance:** the UK contributes 85.6% of gross sales. Customer-level median average order value is £271.28 in the UK and £392.59 in other markets (Mann–Whitney U, p = 4.14 × 10⁻³⁴). This is an association, not evidence of causality.
+- **Peak sales month:** November 2011 records the highest full-month net sales at £1.43M in the observed period.
+- **Forecast evaluation:** the last-week baseline outperforms the four-week moving average on the selected four-week holdout (MAE £41,771 vs £84,607). Results are exploratory rather than production accuracy estimates.
+
+## Analytical workflow
+
+| Stage | Implementation |
+| --- | --- |
+| Data preparation | Schema normalization, cross-sheet overlap reconciliation, merchandise filtering |
+| Commercial intelligence | Revenue, returns, order value and market performance |
+| Customer segmentation | Rule-based recency, frequency and monetary analysis |
+| Retention | Monthly first-observed-purchase cohorts |
+| Statistical inference | Customer-level market comparison using Mann–Whitney U |
+| Forecasting | Last-week and four-week average baselines, chronological holdout, MAE and RMSE |
+| Reporting | Interactive Plotly dashboard, Streamlit interface and aggregate exports |
+| SQL | Six business queries using aggregation, CTEs and window functions |
+
+**Stack:** Python, Pandas, NumPy, SciPy, SQL, SQLite, Plotly and Streamlit.
+
+## Data quality and validation
+
+The two annual worksheets contain overlapping transactions. The import removes 22,523 matching cross-sheet copies while preserving repeated lines within individual sheets. A further 11,930 records are excluded by the documented merchandise and validity filters. Missing customer identifiers remain in revenue calculations but are excluded from customer-level metrics.
+
+The real-data pipeline has been executed; revenue reconciliation, SQL results, cohort bounds, customer counts and forecast errors were independently checked. Five automated regression tests cover the implementation. See [validation checks](preview/validation_checks.json) and [methodology](LEARNING_GUIDE.md) for details.
+
+## Repository structure
+
+```text
+RetailIQ/
+├── analysis.py              # Data pipeline and analytical methods
+├── app.py                   # Streamlit dashboard
+├── business_questions.sql   # Business intelligence queries
+├── data/                    # Original UCI workbook and attribution
+├── preview/                 # Published dashboard and aggregate results
+├── tests/                   # Automated regression checks and test fixtures
+├── requirements.txt         # Python dependencies
+└── LICENSE                  # MIT license for project code
+```
+
+## Run and reproduce
+
+Python 3.11 or 3.12 is recommended. From the repository root, install dependencies and launch the application:
+
+```bash
 python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+The application defaults to bundled historical aggregates; the source workbook is not required for viewing results. The standalone HTML dashboard has been browser-validated. The Streamlit runtime has not been independently verified.
+
+The original [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) workbook is included in `data/online_retail_II.xlsx` (45.6 MB). See [dataset documentation](data/README.md) for provenance, schema and licensing. To reproduce the full analysis from the bundled workbook, execute:
+
+```bash
 python analysis.py
 python -m pytest -q
 ```
 
-If PowerShell activation is blocked, use `.venv\Scripts\python.exe -m pip install -r requirements.txt` and `.venv\Scripts\python.exe analysis.py` instead. On macOS/Linux activate with `source .venv/bin/activate`.
+The pipeline exports an HTML dashboard, CSV summaries, a findings report and a local SQLite database. The original workbook is tracked in the repository. Generated outputs and the local database are excluded from version control. Synthetic regression-test data resides in `tests/fixtures/` and is never used for published results.
 
-Open `outputs/demo/dashboard.html`. To start the optional interactive app:
+## Scope and limitations
 
-```bash
-python -m streamlit run app.py
-```
+Cohorts reflect first observed purchase rather than confirmed acquisition. RFM segments are heuristic, not churn predictions. Market comparisons may be confounded by customer and product mix. Forecasts use a short historical holdout also used for model selection; they do not predict current sales. The project does not estimate realized campaign uplift, profit or causal business impact. Further methodological details are in [LEARNING_GUIDE.md](LEARNING_GUIDE.md).
 
-## Use real data before adding results to your CV
+## Attribution and license
 
-Download [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) from its official page (Daqing Chen, 2012, DOI: 10.24432/C5CG6D; CC BY 4.0 per repository). Extract the workbook into `data/` and rename it `online_retail_II.xlsx`. The source has 1,067,371 reported transaction lines, not unique orders or customers. The script reads both sheets and applies its documented merchandise filters. Do not claim the full count was analyzed until the audit confirms it.
+Dataset: Chen, D. (2012). *Online Retail II* [Dataset]. UCI Machine Learning Repository. [https://doi.org/10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Published analytics are transformations of this source; RetailIQ is not affiliated with the retailer or UCI.
 
-```bash
-python analysis.py --data data/online_retail_II.xlsx --out outputs/real --source-label "UCI Online Retail II | historical data"
-```
-
-Open `outputs/real/dashboard.html` and `findings.md`. Review the exclusion counts, country names, sample rows and figures. The real workbook and Streamlit runtime have not been tested in the original delivery environment. The bundled demo pipeline, HTML generation, and SQL passed four automated tests there. GBP assumes the UCI currency convention; do not use different-currency files without adapting the labels. Do not publish raw customer identifiers or the SQLite database.
-
-## What it demonstrates
-
-| Business question | Technique |
-|---|---|
-| How are sales changing? | Monthly net sales; gross sales and returns reconciliation |
-| Who are the valuable inactive customers? | RFM features and understandable rules |
-| Are customers returning? | Monthly first-observed-purchase cohort retention |
-| Do customer order-value distributions differ by market? | Mann–Whitney U test, median values and sample counts |
-| What might next month's weekly sales look like? | Last-week vs four-week average forecast, chronological holdout, MAE and RMSE |
-| Can I reproduce results with SQL? | GROUP BY, CASE, CTE and LAG window function |
-
-## Files
-
-- `analysis.py` — data cleaning, analytics, chart creation, SQLite and CSV exports. Read one function at a time.
-- `app.py` — optional Streamlit dashboard and hypothetical campaign calculator.
-- `business_questions.sql` — six independent queries against the generated SQLite database.
-- `data/demo.csv` — synthetic practice dataset.
-- `preview/dashboard.html` and `preview/findings.md` — example outputs, labelled synthetic.
-- `LEARNING_GUIDE.md` — guided sessions, interview questions, and personal contribution checklist.
-- `tests/` — four automated checks.
-
-## Methodology and limitations
-
-- Gross merchandise sales count positive quantities; net sales subtract signed returns. Non-merchandise codes and malformed records are excluded. The five-digit product code rule may exclude legitimate unusual products: inspect excluded codes before using this policy commercially. Exact duplicates are flagged, not removed without evidence. Verify invoice identifiers are globally unique across workbook sheets. Customer metrics use identified positive sales only, gross spend is not lifetime value or profit.
-- RFM = recency (days since last observed purchase), frequency (distinct positive invoices), monetary (gross spend). High-value inactive = over 90 days since purchase and spend in the top quartile by threshold; repeat active = at most 90 days and at least three orders. Rules are illustrative, not a churn model; test alternate cutoffs.
-- Cohorts use first observed purchase, not verified acquisition. First and last calendar months are excluded conservatively. Future-unobservable cells are blank; zero means observed non-return. Monthly sales charts include partial boundary months.
-- Market comparison uses one average order value per single-country identified customer; UK vs pooled non-UK. Mann–Whitney tests distributions, not mean differences; association is not causation. Multiple countries, product mix and order composition may confound it.
-- Weekly forecast holds out the last four complete weeks and compares two constant-horizon baselines. The same holdout is used for selection, so its errors are exploratory, not an unbiased final test. No prediction intervals or seasonal claims. The next four complete weeks are relative to the historical dataset, not today.
-- Scenario calculator assumes one order per responding customer. It estimates hypothetical gross sales, not incremental revenue or profit.
-
-## Publishing
-
-Complete the guide, add your own findings and verified enhancements, then create a new empty GitHub repository. Run `git init`, `git add .`, `git commit -m "Initial RetailIQ analysis"`, `git branch -M main`, `git remote add origin YOUR_REPOSITORY_URL`, `git push -u origin main`. Verify the files in GitHub. Replace the placeholder URL with your own repository URL. If needed, GitHub Desktop is an easier alternative. The bundled demo is safe to share; real raw data and generated databases are ignored. Add a data citation and a short contribution statement to your README.
+Project code is licensed under the [MIT License](LICENSE). The dataset and third-party components retain their respective licenses. The initial implementation was developed with AI assistance; individual contributions should be credited accurately.

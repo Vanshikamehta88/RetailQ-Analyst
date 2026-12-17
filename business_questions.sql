@@ -1,4 +1,4 @@
--- Run each query separately against outputs/demo/retail.db (SQLite).
+-- Run each query separately against outputs/real/retail.db (or outputs/demo/retail.db) (SQLite).
 -- 1. What are gross sales, returns and net sales?
 SELECT ROUND(SUM(CASE WHEN amount>0 THEN amount ELSE 0 END),2) AS gross_sales,
        ROUND(-SUM(CASE WHEN amount<0 THEN amount ELSE 0 END),2) AS returns,

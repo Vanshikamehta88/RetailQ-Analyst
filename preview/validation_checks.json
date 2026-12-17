@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "source_rows_expected": 1067371,
+  "cleaned_rows": 1032918,
+  "date_range": [
+    "2009-12-01 07:45:00",
+    "2011-12-09 12:50:00"
+  ],
+  "invoice_ids_spanning_dates": 0,
+  "checks": [
+    "6 SQL business queries executed",
+    "SQL gross minus returns equals net sales",
+    "SQL and monthly revenue reconcile",
+    "Customer segments sum to known customers",
+    "Cohort retention values bounded; month zero equals one",
+    "Four-week chronological holdout and future horizon verified",
+    "MAE and RMSE independently recalculated",
+    "1,067,371 workbook source rows confirmed",
+    "22,523 cross-sheet matching rows removed; exact overlap independently checked",
+    "Source, overlap and merchandise exclusions reconcile",
+    "Market comparison returned finite p-value and sample counts",
+    "Invoice identifiers do not span calendar dates",
+    "5 automated regression tests passed",
+    "Offline HTML rendered five Plotly charts in Chromium with no JavaScript errors (in-memory rendering)",
+    "Published aggregate loader reconstructed five chart objects",
+    "Bundled source workbook SHA-256 matches the previously validated workbook."
+  ],
+  "source_workbook_sha256": "bcbe73b35f5b7babf197fb0cb983a11f5d9ff929078d4aa53d171b1f2df2e980",
+  "notes": [
+    "The original source workbook is included unchanged in data/online_retail_II.xlsx; generated customer-level analytical outputs are not included.",
+    "Streamlit is optional; runtime unavailable in delivery environment.",
+    "Browser file navigation was restricted; identical HTML was rendered in an offline Chromium page in memory."
+  ]
+}

@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 outputs/
 data/*.xlsx
+!data/online_retail_II.xlsx
 data/*.zip
 data/*.csv
-!data/demo.csv
 *.db

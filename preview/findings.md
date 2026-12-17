@@ -1,28 +1,43 @@
-# RetailIQ results — SYNTHETIC PRACTICE DATA
+# RetailIQ | Real-world analysis
 
-## Business metrics
-- Gross sales: £1,198,435.72
-- Returns: £29,491.03
-- Net sales: £1,168,944.69
-- Orders: 12,477
-- Known customers: 590
-- Average order value: £96.05
-- Repeat customer rate: 97.8%
-- Identified sales share: 90.3%
+**Dataset:** UCI Online Retail II (2009–2011). All values are historical GBP merchandise sales, not profit or current performance.
 
-## Data quality
-{'raw_rows': 31748, 'valid_rows': 31748, 'excluded_rows': 0, 'identical_rows_flagged': 12, 'missing_customer_rows': 3176}
+| Metric | Historical result |
+|---|---:|
+| Source transaction lines | 1,067,371 |
+| Cross-sheet matching copies removed | 22,523 |
+| Further merchandise-filter exclusions | 11,930 |
+| Valid transaction lines analyzed | 1,032,918 |
+| Gross merchandise sales | £19,699,784.97 |
+| Returns | £719,656.34 |
+| Net merchandise sales | £18,980,128.63 |
+| Distinct positive-sale invoices | 39,516 |
+| Identified purchasing customers | 5,852 |
+| Identified repeat-customer rate | 72.4% |
+| Average gross order value | £498.53 |
 
-## Market comparison
-{'status': 'ok', 'UK customers': 428, 'Other customers': 162, 'UK median AOV': 96.7217672413793, 'Other median AOV': 94.64271241830065, 'p_value': 0.999784112473085}
+**Key findings:**
+- 285 high-value inactive customers had £1,690,281.26 in historical gross spending. This is a candidate retention segment, not predicted revenue or profit.
+- The United Kingdom accounted for 85.6% of gross merchandise sales. Median customer-level average order value was £271.28 in the UK and £392.59 elsewhere (Mann–Whitney U p = 4.14e-34). Different product and customer mixes may explain the association.
+- 2011-11 was the highest full-month net-sales period at £1,432,731.70. Boundary months are excluded from this comparison.
+- On the final four complete held-out weeks, the last-week baseline had MAE £41,771.22, versus £84,607.33 for the four-week average. This is an exploratory model-selection result, not a claim of production forecasting accuracy.
 
-## Forecast comparison
-         model        MAE        RMSE
-     Last week 2447.91000 2641.432651
-4-week average 2529.54375 2709.047631
+## Data-quality audit
+- 1,067,371 input lines across the two worksheets. Their December 2010 overlap was independently checked; 22,523 matching copies were removed while retaining within-sheet repetitions.
+- 11,930 other lines were excluded by the documented product-code, price, quantity, invoice and date rules.
+- 11,814 remaining identical analysis lines were flagged and retained rather than assumed to be errors; some may be legitimate repeated items or may reflect duplication.
+- 227,090 cleaned transaction lines have no customer ID. They contribute to revenue but not customer-specific metrics. Identified positive sales account for 86.9% of gross sales.
+- Gross sales minus returns reconciles to net sales. All six SQL queries, cohort bounds, customer counts and forecast error calculations passed independent checks. Five automated regression tests passed.
 
-## Decisions to investigate
-- Inspect high-value inactive customers before designing a retention pilot.
-- Investigate market differences in order size and product mix; do not infer causality.
-- Compare forecast error with operational tolerance before planning inventory.
-- Synthetic data is not evidence of actual business performance.
+## Customer retention and segmentation
+- Repeat active: 2,174 customers. Rule: at most 90 days since last purchase and at least three positive invoices.
+- First eligible cohort (2010-01): 21.5% purchased in its following month. Cohort entry means first observed purchase, not verified acquisition; blank cells are unobservable.
+- Use the inactive segment to design a small controlled retention pilot. Measure incremental sales and margin against a control group rather than treating historical spending as future value.
+
+## Forecast and statistical limitations
+- Two constant-horizon baselines were compared against the last four complete weeks; the lower-MAE method was selected on that same holdout. A separate test and seasonal model would be necessary for a stronger forecast evaluation. The first projected week overlaps a partial final source week excluded from model fitting.
+- Market comparison uses one observation per single-country customer (5,334 UK; 506 non-UK). The test concerns distributions; it does not establish causation or a difference in means.
+- No margin, campaign cost or randomized experiment is available. Do not claim achieved profit, conversion uplift, churn prediction or causal effect.
+
+## Attribution
+Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The public source is transformed here into aggregate historical analytics.

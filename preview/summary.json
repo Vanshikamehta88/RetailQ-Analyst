@@ -1,0 +1,30 @@
+{
+  "source": "UCI Online Retail II | historical data, 2009-2011",
+  "audit": {
+    "raw_rows": 1067371,
+    "valid_rows": 1032918,
+    "excluded_rows": 34453,
+    "cross_sheet_overlap_rows": 22523,
+    "merchandise_filter_exclusions": 11930,
+    "identical_rows_flagged": 11814,
+    "missing_customer_rows": 227090
+  },
+  "metrics": {
+    "Gross sales": 19699784.97,
+    "Returns": 719656.34,
+    "Net sales": 18980128.63,
+    "Orders": 39516,
+    "Known customers": 5852,
+    "Average order value": 498.52679851199514,
+    "Repeat customer rate": 0.7235133287764867,
+    "Identified sales share": 0.8692950839858836
+  },
+  "statistics": {
+    "status": "ok",
+    "UK customers": 5334,
+    "Other customers": 506,
+    "UK median AOV": 271.28436363636365,
+    "Other median AOV": 392.5893103448276,
+    "p_value": 4.138571622697064e-34
+  }
+}
